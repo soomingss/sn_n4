@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /mypage
+Disallow: /api/
+Disallow: /cart
+Disallow: /login
+Disallow: /signup
+Disallow: /payment
+Disallow: /products
+
+Sitemap: https://shinnongherb.com/sitemap.xml

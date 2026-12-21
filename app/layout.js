@@ -9,7 +9,8 @@ export async function generateMetadata() {
   const settings = await getSiteSettings();
   return {
     title: settings.site_title || undefined,
-    description: settings.site_description || undefined
+    description: settings.site_description || undefined,
+    verification: { other: { "naver-site-verification": "a5e60111c1948e22f20f161cdfb0f29ad68e6948" } }
   };
 }
 
