@@ -10,7 +10,7 @@ const formatPrice = new Intl.NumberFormat("ko-KR");
 const priceValue = value => value == null || String(value).trim() === "" ? NaN : Number(value);
 const sameSpec = (a, b) => String(a ?? "").trim().replace(/\s+/g, "").toLowerCase() === String(b ?? "").trim().replace(/\s+/g, "").toLowerCase();
 
-export default function HerbDetails({ product, onClose, kakaoChannelUrl }) {
+export default function HerbDetails({ product, onClose, kakaoChannelUrl, readOnly = false }) {
   const dialog = useRef(null);
   const [copyMessage, setCopyMessage] = useState("");
   const [purchase, setPurchase] = useState(null);
@@ -23,13 +23,14 @@ export default function HerbDetails({ product, onClose, kakaoChannelUrl }) {
   const priceDifference = currentPrice - previousPrice;
 
   useEffect(() => {
+    if (readOnly) return;
     const controller = new AbortController();
     fetch(`/api/orders/last-purchase?product=${encodeURIComponent(product.id)}`, { signal: controller.signal })
       .then(response => response.ok ? response.json() : null)
       .then(result => { if (!controller.signal.aborted) setPurchase(result?.purchase || null); })
       .catch(() => {});
     return () => controller.abort();
-  }, [product.id]);
+  }, [product.id, readOnly]);
   const inquiryText = `${productDisplayName(product.name, product.origin)} / ${product.origin || "원산지 문의"} / ${product.weight || "중량 문의"}`;
 
   async function copyInquiryText() {
@@ -81,12 +82,12 @@ export default function HerbDetails({ product, onClose, kakaoChannelUrl }) {
             상품에 따라 색상과 형태에 차이가 있을 수 있습니다.
           </p>
         )}
-        {purchase && <p className="lastPurchase">
+        {!readOnly && purchase && <p className="lastPurchase">
           <strong>마지막 구매</strong>{" "}
           {new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeZone: "Asia/Seoul" }).format(new Date(purchase.date))}
           {" · "}{purchase.origin || "원산지 기록 없음"}{" · "}{purchase.weight || "중량 기록 없음"}
         </p>}
-        {showPriceComparison && <p className="lastPurchase">
+        {!readOnly && showPriceComparison && <p className="lastPurchase">
           지난 구매 단가 <strong>{formatPrice.format(previousPrice)}원</strong>
           {" · "}현재 단가 <strong>{formatPrice.format(currentPrice)}원</strong>
           {" · "}{priceDifference === 0 ? "변동 없음" : <strong style={{ color: "#a22c2c" }}>
