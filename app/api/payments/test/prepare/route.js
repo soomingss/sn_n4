@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentSession, supabaseAdminFetch } from "../../../../lib/auth";
 import { loadPricesForGrade } from "../../../../lib/products";
-import { bulkUnitPrice, BULK_MINIMUM } from "../../../../lib/bulk-order";
+import { partnerUnitPrice, partnerShippingFee } from "../../../../lib/partner-pricing";
 import { canTest, issueQuote, TEST_QUOTE_COOKIE, TEST_QUOTE_TTL } from "../../../../lib/payment-test";
 
 function failure(error,status=400){return NextResponse.json({error},{status});}
@@ -28,9 +28,9 @@ export async function POST(request){
     for(const item of items){
       const p=products.get(item.id), price=priceMap.get(item.id);
       if(!p?.is_active||p.stock_status==="low"||price==null||!Number.isSafeInteger(Number(price))||Number(price)<0)return failure("주문 불가 또는 가격 미등록 상품이 포함되어 있습니다.");
-      subtotal+=Number(bulkUnitPrice(price,item.quantity>=BULK_MINIMUM))*item.quantity;
+      subtotal+=Number(partnerUnitPrice(price,s.profile?.price_grade,item.quantity))*item.quantity;
     }
-    const amount=subtotal+(subtotal<=100000?5000:0);
+    const amount=subtotal+partnerShippingFee(subtotal,items.length,s.profile?.price_grade);
     if(!Number.isSafeInteger(amount)||amount<=0||body.amount!==amount)return failure("주문금액이 변경되었습니다. 장바구니 화면을 새로고침해 주세요.",409);
     const {quote,token}=issueQuote({uid:s.user.id,amount,method});
     if(method==="bank")return NextResponse.json({state:"bank_waiting_deposit",amount,orderId:quote.orderId});

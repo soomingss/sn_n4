@@ -5,7 +5,8 @@ import ProductImage from "../ProductImage";
 import RefundPolicyDialog from "./RefundPolicyDialog";
 import PaymentReview from "../payment/PaymentReview";
 import HerbDetails from "./HerbDetails";
-import { bulkUnitPrice, BULK_MINIMUM, BULK_DISCOUNT_PERCENT } from "../lib/bulk-order";
+import { BULK_MINIMUM, BULK_DISCOUNT_PERCENT } from "../lib/bulk-order";
+import { PARTNER_GRADES, normalizePartnerGrade, partnerGradeInfo, partnerUnitPrice, partnerShippingFee, partnerDiscountLabel } from "../lib/partner-pricing";
 import ProductComparison from "./ProductComparison";
 import { matchesProduct, relatedProductsByName, priceForGrams } from "./catalog-search";
 import Link from "next/link";
@@ -25,13 +26,13 @@ function getInitial(text="") {
 }
 function money(v){if(v===null||v===undefined||v==="")return"단가 문의";return`${Number(v).toLocaleString("ko-KR")}원`}
 
-export default function ProductsClient({products=[],companyName="",adminManual=false,partners=[],pricesByGrade={},adminPricePreview=false,adminPrices={},parcelShippingNotice="",cartPage=false,recentOrders=[],kakaoChannelUrl="",deliveryDraftOwner="",refundPolicy,readOnly=false,signedIn=false,pgReview=false}){
+export default function ProductsClient({products=[],companyName="",adminManual=false,partners=[],pricesByGrade={},adminPricePreview=false,partnerGrade="clinic",parcelShippingNotice="",cartPage=false,recentOrders=[],kakaoChannelUrl="",deliveryDraftOwner="",refundPolicy,readOnly=false,signedIn=false,pgReview=false}){
   const [query,setQuery]=useState("");
   const [inStockOnly, setInStockOnly] = useState(false);
   const [detailProduct,setDetailProduct]=useState(null);
   const [comparisonIds, setComparisonIds] = useState([]);
   const removeComparison = id => setComparisonIds(ids => ids.filter(selected => selected !== id));
-  const [previewGrade,setPreviewGrade]=useState("clinic");
+  const [previewGrade,setPreviewGrade]=useState(normalizePartnerGrade(partnerGrade));
   const [initial,setInitial]=useState("전체");
   const [page,setPage]=useState(1);
   const [quantities,setQuantities]=useState({});
@@ -54,8 +55,13 @@ export default function ProductsClient({products=[],companyName="",adminManual=f
   const [orderSource,setOrderSource]=useState("kakao");
 
   const manualPartner=adminManual?partners.find(p=>p.id===manualUserId):null;
-  const activeGrade=manualPartner?.price_grade;
-  const activeProducts=adminManual?products.map(p=>({...p,price:pricesByGrade?.[String(activeGrade)]?.[String(p.id)]??pricesByGrade?.clinic?.[String(p.id)]??null})):adminPricePreview?products.map(p=>({...p,price:adminPrices?.[previewGrade]?.[String(p.id)]??adminPrices?.clinic?.[String(p.id)]??p.price})):products;
+  const cartGrade=normalizePartnerGrade(adminManual?manualPartner?.price_grade:partnerGrade);
+  const displayGrade=adminPricePreview?previewGrade:cartGrade;
+  const previewOnly=adminPricePreview&&displayGrade!==cartGrade;
+  const cartGradeInfo=partnerGradeInfo(cartGrade);
+  const displayGradeInfo=partnerGradeInfo(displayGrade);
+  const effectiveShippingNotice=cartGradeInfo.freeShipping?cartGradeInfo.label+" 거래처는 주문금액과 관계없이 무료배송입니다.":parcelShippingNotice;
+  const activeProducts=adminManual?products.map(p=>({...p,price:pricesByGrade?.clinic?.[String(p.id)]??null})):products;
   const matchingProducts = useMemo(() => activeProducts.filter(product =>
     matchesProduct(product, query) && (initial === "전체" || getInitial(product.name) === initial)
   ), [activeProducts, query, initial]);
@@ -90,7 +96,7 @@ export default function ProductsClient({products=[],companyName="",adminManual=f
   },[]);
 
   const productsById = new Map(activeProducts.map(product => [String(product.id), product]));
-  const comparisonProducts = comparisonIds.map(id => productsById.get(String(id))).filter(Boolean);
+  const comparisonProducts = comparisonIds.map(id => productsById.get(String(id))).filter(Boolean).map(p=>({...p,price:partnerUnitPrice(p.price,displayGrade)}));
   const showComparison = product => {
     setComparisonIds(relatedProductsByName(product, activeProducts).map(match => match.id));
     requestAnimationFrame(() => {
@@ -102,11 +108,12 @@ export default function ProductsClient({products=[],companyName="",adminManual=f
   const visible=filtered.slice((currentPage-1)*PAGE_SIZE,currentPage*PAGE_SIZE);
   const cartItems = Object.values(cart).map(item => ({
     ...item, basePrice: item.price,
-    price: bulkUnitPrice(item.price, !adminManual && item.quantity >= BULK_MINIMUM)
+    price: partnerUnitPrice(item.price, cartGrade, item.quantity),
+    discountLabel: partnerDiscountLabel(cartGrade,item.quantity)
   }));
   const totalQty=cartItems.reduce((s,i)=>s+i.quantity,0);
   const totalPrice=cartItems.reduce((s,i)=>s+Number(i.price||0)*i.quantity,0);
-  const shippingFee = cartItems.length && totalPrice <= 100000 ? 5000 : 0;
+  const shippingFee = partnerShippingFee(totalPrice,cartItems.length,cartGrade);
   const persistCart=next=>{if(adminManual||readOnly)return;try{const out={};for(const item of Object.values(next))out[item.id]={name:item.name,weight:item.weight||"",origin:item.origin||"",supplier:item.supplier||"",price:item.price,quantity:item.quantity};localStorage.setItem(cartKey,JSON.stringify(out));window.dispatchEvent(new Event("shinnong-cart-changed"));return true}catch{return false}};
   const updateDeliveryRequest=value=>{setDeliveryRequest(value);if(!adminManual)try{sessionStorage.setItem(deliveryNoteKey,value)}catch{}};
   const addToCart=(p,qty=Math.max(minimumQuantity,cartQuantity(quantities[p.id])))=>{setCart(prev=>{const next={...prev,[p.id]:{...p,quantity:(prev[p.id]?.quantity||0)+qty}};persistCart(next);return next});setMessage("")};
@@ -165,7 +172,7 @@ export default function ProductsClient({products=[],companyName="",adminManual=f
 
   if(cartPage)return <section className="cartPage contentWidth">
     <div className="cartPageIntro"><div><CartIcon size={32}/><h2>주문할 약재를 확인해 주세요</h2><p className="checkoutStockNotice">현재 PG 심사용 테스트 단계입니다. 실제 결제·주문·배송은 진행되지 않습니다.</p><p>{cartLoaded?`${cartItems.length}개 품목 · ${totalQty}개`:"담은 상품을 불러오고 있습니다."}</p></div><div className="cartPageActions">{cartItems.length>0&&<button type="button" className="cartClearAll" disabled={submitting} onClick={clearCart}>전체 비우기</button>}<Link className="cartContinue" href={catalogHref}>쇼핑 계속하기</Link></div></div>
-    {!cartLoaded?<p className="cartLoading" role="status">상품과 가격을 확인하고 있습니다.</p>:<CartPanel refundPolicy={refundPolicy} cartHref={cartHref} catalogHref={catalogHref} fullPage pgReview={pgReview} setCartQty={setCartQty} parcelShippingNotice={parcelShippingNotice} items={cartItems} totalPrice={totalPrice} shippingFee={shippingFee} deliveryRequest={deliveryRequest} setDeliveryRequest={updateDeliveryRequest} changeCartQty={changeCartQty} removeCart={removeCart} prepareOrder={prepareOrder} message={message} submitting={submitting} editOrderId={editOrderId} companyName={companyName}/>}
+    {!cartLoaded?<p className="cartLoading" role="status">상품과 가격을 확인하고 있습니다.</p>:<CartPanel refundPolicy={refundPolicy} cartHref={cartHref} catalogHref={catalogHref} fullPage pgReview={pgReview} setCartQty={setCartQty} parcelShippingNotice={effectiveShippingNotice} items={cartItems} totalPrice={totalPrice} shippingFee={shippingFee} deliveryRequest={deliveryRequest} setDeliveryRequest={updateDeliveryRequest} changeCartQty={changeCartQty} removeCart={removeCart} prepareOrder={prepareOrder} message={message} submitting={submitting} editOrderId={editOrderId} companyName={companyName}/>}
   </section>;
 
   return (
@@ -174,15 +181,15 @@ export default function ProductsClient({products=[],companyName="",adminManual=f
         {!adminManual&&!readOnly&&<Link className="catalogCartLink" href={cartHref} aria-label={`장바구니 보기, ${totalQty}개`}><CartIcon size={28}/>{totalQty>0&&<span>{totalQty>99?"99+":totalQty}</span>}</Link>}
         <h1>{adminManual?"수기 주문 등록":readOnly?"한약재 재고목록":"한약재 주문"}</h1>
         <p>{adminManual?"거래처를 선택한 뒤 일반 주문과 동일하게 상품을 담아 주문을 등록합니다.":readOnly?<>상품을 자유롭게 검색하고 확인하실 수 있습니다. 가격 확인 및 주문은 승인된 거래처만 가능합니다. {!signedIn&&<Link href="/login?next=%2Fproducts" style={{color:"#2563eb",textDecoration:"underline"}}>로그인</Link>}</>:<>원하시는 품목을 검색하고 바로 주문할 수 있습니다. <strong>(약재의 단가는 수급현황에 따라 달라질 수 있습니다)</strong></>}</p>
-        {!adminManual && !readOnly && <p className="bulkOrderNotice">같은 상품을 {BULK_MINIMUM}개 이상 주문하면, 해당 상품에 {BULK_DISCOUNT_PERCENT}% 할인이 자동 적용됩니다.</p>}
+        {!readOnly && <p className="bulkOrderNotice">{displayGradeInfo.discount>0?`${displayGradeInfo.label} 거래처: ${displayGradeInfo.discount}% 할인 · 무료배송. 동일 상품 ${BULK_MINIMUM}개 이상은 ${BULK_DISCOUNT_PERCENT}% 할인만 적용됩니다.`:`같은 상품을 ${BULK_MINIMUM}개 이상 주문하면, 해당 상품에 ${BULK_DISCOUNT_PERCENT}% 할인이 자동 적용됩니다.`}</p>}
       </div>
       {adminManual&&(
         <div className="manualOrderSetup">
-          <label><span>거래처</span><select value={manualUserId} onChange={e=>{setManualUserId(e.target.value);setCart({});setQuantities({});setMessage("")}}><option value="">거래처 선택</option>{partners.map(p=><option key={p.id} value={p.id}>{p.company_name}{p.price_grade?` (${p.price_grade}등급)`:""}</option>)}</select></label>
+          <label><span>거래처</span><select value={manualUserId} onChange={e=>{setManualUserId(e.target.value);setCart({});setQuantities({});setMessage("")}}><option value="">거래처 선택</option>{partners.map(p=><option key={p.id} value={p.id}>{p.company_name}{` (${partnerGradeInfo(p.price_grade).label})`}</option>)}</select></label>
           <label><span>주문경로</span><select value={orderSource} onChange={e=>setOrderSource(e.target.value)}><option value="kakao">카카오톡</option><option value="other">기타</option></select></label>
         </div>
       )}
-      {adminPricePreview&&!adminManual&&<div className="adminPricePreview"><label htmlFor="adminPricePreviewGrade">가격 구분</label><select id="adminPricePreviewGrade" value={previewGrade} onChange={e=>{setPreviewGrade(e.target.value);setCart({});setQuantities({});setMessage("")}}><option value="clinic">한의원</option><option value="oem">OEM공장</option><option value="special">특별관리대상</option></select></div>}
+      {adminPricePreview&&!adminManual&&<div className="adminPricePreview"><label htmlFor="adminPricePreviewGrade">가격 미리보기</label><select id="adminPricePreviewGrade" value={previewGrade} onChange={e=>{setPreviewGrade(e.target.value);setQuantities({});setMessage("")}}>{PARTNER_GRADES.map(g=><option key={g.id} value={g.id}>{g.label}</option>)}</select>{previewOnly&&<small>미리보기 전용 · 실제 장바구니는 로그인 계정 기준입니다.</small>}</div>}
       <div className="productOrderLayout" style={readOnly?{gridTemplateColumns:"minmax(0, 1fr)"}:undefined}>
         <div className="productCatalog">
           {!editOrderId && recentOrders.length > 0 && <section className="recentOrders" aria-labelledby="recent-orders-title">
@@ -221,12 +228,12 @@ export default function ProductsClient({products=[],companyName="",adminManual=f
           {!adminManual && !readOnly && <ProductComparison products={comparisonProducts} remove={removeComparison} clear={() => setComparisonIds([])} />}
           <div className="productList">
             {visible.length?visible.map(product=>{
-              const price = product.price;
               const quantity = quantities[product.id] ?? minimumQuantity;
+              const price = partnerUnitPrice(product.price,displayGrade,cartQuantity(quantity));
               const priceFor600g = priceForGrams(price, product.weight, 600);
               return <article className="productCard" key={product.id} style={readOnly?{gridTemplateColumns:"auto minmax(0, 1fr)"}:undefined}>
                 <div className="productCardMedia">
-                  <button type="button" className="productThumb productPhotoButton" aria-label={`${productDisplayName(product.name,product.origin)} 약재 설명 보기`} aria-haspopup="dialog" onClick={()=>setDetailProduct(product)}><ProductImage src={product.image_url} name={product.name} origin={product.origin}/><span className="productPhotoOpenHint" aria-hidden="true">＋</span></button>
+                  <button type="button" className="productThumb productPhotoButton" aria-label={`${productDisplayName(product.name,product.origin)} 약재 설명 보기`} aria-haspopup="dialog" onClick={()=>setDetailProduct({...product,price:partnerUnitPrice(product.price,displayGrade)})}><ProductImage src={product.image_url} name={product.name} origin={product.origin}/><span className="productPhotoOpenHint" aria-hidden="true">＋</span></button>
                 </div>
                 <div className="productInfo">
                   <div className="productTitleRow">
@@ -235,7 +242,7 @@ export default function ProductsClient({products=[],companyName="",adminManual=f
                     {product.stock_status === "low" && <em className="soldOut">품절</em>}
                   </div>
                   {!readOnly&&<><div className="productPrice">
-                    <b>{money(price)}</b>
+                    {price!=null&&Number(price)!==Number(product.price)&&<s style={{fontSize:13,color:"#777"}}>{money(product.price)}</s>}<b>{money(price)}</b>{price!=null&&Number(price)!==Number(product.price)&&<small style={{color:"#537e59"}}>{partnerDiscountLabel(displayGrade,cartQuantity(quantity))}</small>}
 
                     {!adminManual && <button type="button" className="productCompareButton"
                       aria-label={`${productDisplayName(product.name, product.origin)} 유사 상품 비교`}
@@ -253,7 +260,7 @@ export default function ProductsClient({products=[],companyName="",adminManual=f
                       onBlur={() => setQuantities(q => ({...q,[product.id]:cartQuantity(quantity)}))} />
                     <button disabled={product.stock_status==="low"} onClick={() => setQuantities(q => ({...q,[product.id]:Math.max(minimumQuantity,cartQuantity(quantity)+1)}))}>＋</button>
                   </div></label>
-                  <div className="productActionButtons"><button className="productCartIconButton" disabled={product.stock_status==="low"} onClick={()=>addToCart(product)} aria-label={product.stock_status==="low"?"품절":"장바구니에 담기"}>{product.stock_status==="low"?<span>품절</span>:<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 10.2c.2.9 1 1.6 2 1.6h7.9c1 0 1.8-.7 2-1.6L20.4 8H6.1"/><circle cx="10" cy="19" r="1.25"/><circle cx="17" cy="19" r="1.25"/></svg>}</button></div>
+                  <div className="productActionButtons"><button className="productCartIconButton" disabled={product.stock_status==="low"||previewOnly} onClick={()=>addToCart(product)} aria-label={product.stock_status==="low"?"품절":"장바구니에 담기"}>{product.stock_status==="low"?<span>품절</span>:<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 10.2c.2.9 1 1.6 2 1.6h7.9c1 0 1.8-.7 2-1.6L20.4 8H6.1"/><circle cx="10" cy="19" r="1.25"/><circle cx="17" cy="19" r="1.25"/></svg>}</button></div>
                 </div>}
               </article>
             }):<div className="productEmpty">{stockFilterEmpty ? "현재 재고가 있는 검색 결과가 없습니다." : "조건에 맞는 제품이 없습니다."}
@@ -264,10 +271,10 @@ export default function ProductsClient({products=[],companyName="",adminManual=f
           </div>
           {pageCount>1&&<div className="v21Pagination"><button disabled={currentPage===1} onClick={()=>setPage(p=>Math.max(1,p-1))}>‹</button>{Array.from({length:Math.min(9,pageCount)},(_,i)=>{const start=Math.min(Math.max(1,currentPage-4),Math.max(1,pageCount-8));const n=start+i;return <button key={n} className={n===currentPage?"active":""} onClick={()=>setPage(n)}>{n}</button>})}<button disabled={currentPage===pageCount} onClick={()=>setPage(p=>Math.min(pageCount,p+1))}>›</button></div>}
         </div>
-        {!readOnly&&<CartPanel refundPolicy={refundPolicy} cartHref={cartHref} catalogHref={catalogHref} setCartQty={setCartQty} reviewBeforeOrder={!adminManual&&!editOrderId} parcelShippingNotice={parcelShippingNotice} items={cartItems} totalPrice={totalPrice} shippingFee={shippingFee} deliveryRequest={deliveryRequest} setDeliveryRequest={updateDeliveryRequest} changeCartQty={changeCartQty} removeCart={removeCart} prepareOrder={prepareOrder} message={message} submitting={submitting} editOrderId={editOrderId} companyName={adminManual?(manualPartner?.company_name||""):companyName}/>}
+        {!readOnly&&<CartPanel refundPolicy={refundPolicy} cartHref={cartHref} catalogHref={catalogHref} setCartQty={setCartQty} reviewBeforeOrder={!adminManual&&!editOrderId} parcelShippingNotice={effectiveShippingNotice} items={cartItems} totalPrice={totalPrice} shippingFee={shippingFee} deliveryRequest={deliveryRequest} setDeliveryRequest={updateDeliveryRequest} changeCartQty={changeCartQty} removeCart={removeCart} prepareOrder={prepareOrder} message={message} submitting={submitting} editOrderId={editOrderId} companyName={adminManual?(manualPartner?.company_name||""):companyName}/>}
       </div>
       {!readOnly&&(adminManual?<div className="mobileCartBar" onClick={()=>setMobileCartOpen(true)}><span>주문 목록</span><b>{totalQty}개 · {money(totalPrice + shippingFee)}</b></div>:<Link className="mobileCartBar mobileCartIconBar" href={cartHref} aria-label="장바구니 보기"><CartIcon size={26}/><b>{totalQty}개 · {money(totalPrice + shippingFee)}</b></Link>)}
-      {!readOnly&&mobileCartOpen&&<div className="mobileCartOverlay" onClick={()=>setMobileCartOpen(false)}><div className="mobileCartSheet" onClick={e=>e.stopPropagation()}><button className="mobileCartClose" onClick={()=>setMobileCartOpen(false)}>닫기</button><CartPanel refundPolicy={refundPolicy} cartHref={cartHref} catalogHref={catalogHref} setCartQty={setCartQty} reviewBeforeOrder={!adminManual&&!editOrderId} parcelShippingNotice={parcelShippingNotice} items={cartItems} totalPrice={totalPrice} shippingFee={shippingFee} deliveryRequest={deliveryRequest} setDeliveryRequest={updateDeliveryRequest} changeCartQty={changeCartQty} removeCart={removeCart} prepareOrder={prepareOrder} message={message} submitting={submitting} editOrderId={editOrderId} companyName={adminManual?(manualPartner?.company_name||""):companyName}/></div></div>}
+      {!readOnly&&mobileCartOpen&&<div className="mobileCartOverlay" onClick={()=>setMobileCartOpen(false)}><div className="mobileCartSheet" onClick={e=>e.stopPropagation()}><button className="mobileCartClose" onClick={()=>setMobileCartOpen(false)}>닫기</button><CartPanel refundPolicy={refundPolicy} cartHref={cartHref} catalogHref={catalogHref} setCartQty={setCartQty} reviewBeforeOrder={!adminManual&&!editOrderId} parcelShippingNotice={effectiveShippingNotice} items={cartItems} totalPrice={totalPrice} shippingFee={shippingFee} deliveryRequest={deliveryRequest} setDeliveryRequest={updateDeliveryRequest} changeCartQty={changeCartQty} removeCart={removeCart} prepareOrder={prepareOrder} message={message} submitting={submitting} editOrderId={editOrderId} companyName={adminManual?(manualPartner?.company_name||""):companyName}/></div></div>}
       {detailProduct&&<HerbDetails readOnly={readOnly} product={detailProduct} kakaoChannelUrl={kakaoChannelUrl} onClose={()=>setDetailProduct(null)}/>}
     </section>
   );
@@ -285,7 +292,7 @@ function CartQuantityInput({ item, setCartQty, disabled }) {
 }
 
 function CartUnitPrice({ item, showUnit = false }) {
-  if (item.price === item.basePrice) {
+  if (Number(item.price) === Number(item.basePrice)) {
     return <strong className="cartUnitPrice">{showUnit && "단가 "}{money(item.price)}</strong>;
   }
 
@@ -293,7 +300,7 @@ function CartUnitPrice({ item, showUnit = false }) {
     <s>{money(item.basePrice)}</s>
     <div>
       <strong className="cartUnitPrice">{money(item.price)}</strong>
-      <span>{BULK_DISCOUNT_PERCENT}% 할인</span>
+      <span>{item.discountLabel}</span>
     </div>
   </div>;
 }

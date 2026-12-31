@@ -23,7 +23,7 @@ export default async function CheckoutPage(){
     const approvalConfigured=/^test_gck_/.test(process.env.TOSS_TEST_WIDGET_CLIENT_KEY||"")&&/^test_gsk_/.test(process.env.TOSS_TEST_WIDGET_SECRET_KEY||"");
     const virtualClientKey=/^test_ck_/.test(process.env.TOSS_TEST_VIRTUAL_CLIENT_KEY||"")?process.env.TOSS_TEST_VIRTUAL_CLIENT_KEY:"";
     const virtualApprovalConfigured=!!virtualClientKey&&/^test_sk_/.test(process.env.TOSS_TEST_VIRTUAL_SECRET_KEY||"");
-    const profile={companyName:session.profile.company_name||"",contactName:session.profile.contact_name||"",phone:session.profile.phone||""};
+    const profile={priceGrade:session.profile?.price_grade,companyName:session.profile.company_name||"",contactName:session.profile.contact_name||"",phone:session.profile.phone||""};
     return <CheckoutClient products={products} profile={profile} owner={session.user.id} clientKey={clientKey} approvalConfigured={approvalConfigured} virtualClientKey={virtualClientKey} virtualApprovalConfigured={virtualApprovalConfigured}
       showKeyStatus={session.profile.role==="admin"} refundPolicy={<RefundPolicy content={delivery} settings={settings}/>} shippingNotice={delivery.parcel_shipping_notice||""}/>;
   }catch(error){

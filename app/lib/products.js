@@ -25,16 +25,12 @@ export async function loadAllProductsForAdmin() {
   return (await readJsonOrThrow(response, "관리자 상품 조회 실패")).map(withProductImage);
 }
 
-export async function loadPricesForGrade(priceGrade) {
-  const grade = ["clinic","oem","special"].includes(String(priceGrade)) ? String(priceGrade) : "clinic";
+// All customer grades are calculated from the same general base price.
+export async function loadPricesForGrade() {
   const response = await supabaseAdminFetch(
-    `/rest/v1/product_prices?select=product_id,price_grade,price&price_grade=in.(clinic,${grade})`
+    "/rest/v1/product_prices?select=product_id,price_grade,price&price_grade=eq.clinic"
   );
-  const rows = await readJsonOrThrow(response, "구분별 가격 조회 실패");
-  const map = new Map();
-  for (const row of rows.filter(x => x.price_grade === "clinic")) map.set(String(row.product_id), row);
-  for (const row of rows.filter(x => x.price_grade === grade)) map.set(String(row.product_id), row);
-  return [...map.values()];
+  return readJsonOrThrow(response, "일반 기준가격 조회 실패");
 }
 
 export async function loadAllPrices() {

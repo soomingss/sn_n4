@@ -3,7 +3,8 @@
 import {useEffect,useId,useRef,useState} from "react";
 import Link from "next/link";
 import {restoreCart} from "../lib/cart";
-import {bulkUnitPrice,BULK_MINIMUM,BULK_DISCOUNT_PERCENT} from "../lib/bulk-order";
+import {BULK_MINIMUM} from "../lib/bulk-order";
+import {partnerGradeInfo,partnerUnitPrice,partnerShippingFee,partnerDiscountLabel} from "../lib/partner-pricing";
 import {DELIVERY_REQUEST_MAX_LENGTH} from "../lib/delivery-request";
 import {productDisplayName,productSpecs} from "../lib/product-display";
 import ProductImage from "../ProductImage";
@@ -13,13 +14,14 @@ import styles from "./checkout.module.css";
 
 const won=value=>Number(value).toLocaleString("ko-KR")+"원";
 
-function PaymentSummary({base,discount,shipping,amount,agreed,onAgree,busy,ready,valid,onPay,refundPolicy,method,bankResult}){
+function PaymentSummary({base,bulkDiscount,gradeDiscount,gradeInfo,shipping,amount,agreed,onAgree,busy,ready,valid,onPay,refundPolicy,method,bankResult}){
   return <aside className={styles.summary} aria-label="최종 결제금액">
     <h2>결제금액</h2>
     <dl className={styles.amounts}>
       <div><dt>총 상품금액</dt><dd>{won(base)}</dd></div>
-      <div><dt>동일 품목 대량구매 할인</dt><dd className={styles.discount}>−{won(discount)}</dd></div>
-      <div><dt>배송비</dt><dd>{won(shipping)}</dd></div>
+      {gradeInfo.discount>0&&<div><dt>{gradeInfo.label} 거래처 할인</dt><dd className={styles.discount}>−{won(gradeDiscount)}</dd></div>}
+      <div><dt>동일 품목 대량구매 할인</dt><dd className={styles.discount}>−{won(bulkDiscount)}</dd></div>
+      <div><dt>배송비</dt><dd>{won(shipping)}{gradeInfo.freeShipping?" (무료배송)":""}</dd></div>
     </dl>
     <div className={styles.finalAmount}><span>총 결제금액</span><strong>{won(amount)}</strong></div>
     <label className={styles.check}><input type="checkbox" checked={agreed} disabled={busy} onChange={e=>onAgree(e.target.checked)}/><span>주문 내용 및 배송·교환·반품 안내를 확인하고 테스트 결제에 동의합니다.</span></label>
@@ -53,23 +55,25 @@ export default function CheckoutClient({products,profile,owner,clientKey,approva
   const methodsId="checkout-methods-"+unique;
   const agreementId="checkout-agreement-"+unique;
   const noteKey="shinnong-delivery-note:"+owner;
+  const gradeInfo=partnerGradeInfo(profile.priceGrade);
   useEffect(()=>{
     try{
       const stored=JSON.parse(localStorage.getItem("shinnong-cart")||"{}")||{};
       const cart=restoreCart(stored,products);
-      const rows=Object.values(cart).map(item=>({...item,basePrice:item.price,price:bulkUnitPrice(item.price,item.quantity>=BULK_MINIMUM)}));
+      const rows=Object.values(cart).map(item=>({...item,basePrice:item.price,price:partnerUnitPrice(item.price,profile.priceGrade,item.quantity),discountLabel:partnerDiscountLabel(profile.priceGrade,item.quantity)}));
       if(Object.keys(stored).length>rows.length)setCartNotice("현재 주문할 수 없는 상품이 제외되었습니다. 장바구니에서 주문목록을 확인해 주세요.");
       setItems(rows);
       const note=sessionStorage.getItem(noteKey);
       if(note)setDeliveryRequest(note.slice(0,DELIVERY_REQUEST_MAX_LENGTH));
     }catch{setCartNotice("장바구니 정보를 불러오지 못했습니다.");}
     finally{setLoaded(true);}
-  },[products,noteKey]);
+  },[products,noteKey,profile.priceGrade]);
   const valid=loaded&&items.length>0&&items.every(item=>item.price!=null&&Number.isSafeInteger(Number(item.price))&&Number(item.price)>=0&&Number.isSafeInteger(item.quantity)&&item.quantity>0);
   const base=items.reduce((s,i)=>s+Number(i.basePrice||0)*i.quantity,0);
   const subtotal=items.reduce((s,i)=>s+Number(i.price||0)*i.quantity,0);
-  const discount=base-subtotal;
-  const shipping=items.length&&subtotal<=100000?5000:0;
+  const bulkDiscount=items.filter(i=>i.quantity>=BULK_MINIMUM).reduce((s,i)=>s+(Number(i.basePrice||0)-Number(i.price||0))*i.quantity,0);
+  const gradeDiscount=base-subtotal-bulkDiscount;
+  const shipping=partnerShippingFee(subtotal,items.length,profile.priceGrade);
   const amount=subtotal+shipping;
   const amountValid=valid&&Number.isSafeInteger(amount)&&amount>0;
   const keyValid=typeof clientKey==="string"&&/^test_gck_/.test(clientKey);
@@ -177,7 +181,7 @@ export default function CheckoutClient({products,profile,owner,clientKey,approva
           <ul className={styles.items}>{items.map(item=><li key={item.id} className={styles.item}>
             <div className={styles.photo}><ProductImage src={item.image_url} name={item.name} origin={item.origin}/></div>
             <div className={styles.itemDetails}><strong>{productDisplayName(item.name,item.origin)}</strong><small>{productSpecs(item)}</small><span>{item.quantity}개{item.price!=null?" · "+won(item.price)+" / 개":""}</span></div>
-            <div className={styles.itemPrice}>{item.price!==item.basePrice&&item.price!=null&&<><s>{won(Number(item.basePrice)*item.quantity)}</s><span className={styles.discountTag}>{BULK_DISCOUNT_PERCENT}% 할인</span></>}<b>{item.price==null?"단가 문의":won(Number(item.price)*item.quantity)}</b></div>
+            <div className={styles.itemPrice}>{item.price!==item.basePrice&&item.price!=null&&<><s>{won(Number(item.basePrice)*item.quantity)}</s><span className={styles.discountTag}>{item.discountLabel}</span></>}<b>{item.price==null?"단가 문의":won(Number(item.price)*item.quantity)}</b></div>
           </li>)}</ul>
         </section>
         <section className={styles.card} aria-labelledby="checkout-delivery">
@@ -185,7 +189,7 @@ export default function CheckoutClient({products,profile,owner,clientKey,approva
           <dl className={styles.profile}><div><dt>거래처</dt><dd>{profile.companyName||"—"}</dd></div><div><dt>담당자</dt><dd>{profile.contactName||"—"}</dd></div><div><dt>연락처</dt><dd>{profile.phone||"—"}</dd></div></dl>
           <label className={styles.field}><span>배송지 주소 (테스트용 · 선택)</span><input type="text" value={address} maxLength={250} placeholder="테스트 배송지 주소" disabled={busy} onChange={e=>setAddress(e.target.value)}/></label>
           <label className={styles.field}><span>배송 요청사항 (선택)</span><textarea rows={3} value={deliveryRequest} maxLength={DELIVERY_REQUEST_MAX_LENGTH} disabled={busy} placeholder="예: 도착 전 연락 부탁드립니다." onChange={e=>updateNote(e.target.value)}/></label>
-          <div className={styles.noteBox}><strong>배송 안내</strong><p>직접 배송: 오전 10시 30분 마감 · 택배: 오후 3시 30분 마감</p>{shippingNotice&&<p>{shippingNotice}</p>}<p className={styles.warning}>주문 접수 후 재고를 확인하며, 재고 부족 또는 출고 일정 변경 시 연락드립니다.</p></div>
+          <div className={styles.noteBox}><strong>배송 안내</strong><p>직접 배송: 오전 10시 30분 마감 · 택배: 오후 3시 30분 마감</p>{gradeInfo.freeShipping?<p>{gradeInfo.label} 거래처 무료배송</p>:shippingNotice&&<p>{shippingNotice}</p>}<p className={styles.warning}>주문 접수 후 재고를 확인하며, 재고 부족 또는 출고 일정 변경 시 연락드립니다.</p></div>
         </section>
         <section className={styles.card} aria-labelledby="checkout-payment">
           <div className={styles.sectionHead}><h2 id="checkout-payment">결제수단 선택</h2></div>
@@ -228,7 +232,7 @@ export default function CheckoutClient({products,profile,owner,clientKey,approva
           {paymentError&&<p className={styles.warning} role="alert">{paymentError}</p>}
         </section>
       </div>
-      <PaymentSummary base={base} discount={discount} shipping={shipping} amount={amount} agreed={agreed} onAgree={setAgreed} busy={busy} ready={methodReady} valid={amountValid} onPay={pay} refundPolicy={refundPolicy} method={method} bankResult={bankResult}/>
+      <PaymentSummary base={base} bulkDiscount={bulkDiscount} gradeDiscount={gradeDiscount} gradeInfo={gradeInfo} shipping={shipping} amount={amount} agreed={agreed} onAgree={setAgreed} busy={busy} ready={methodReady} valid={amountValid} onPay={pay} refundPolicy={refundPolicy} method={method} bankResult={bankResult}/>
     </div>
   </main>;
 }
