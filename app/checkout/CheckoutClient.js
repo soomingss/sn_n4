@@ -43,6 +43,10 @@ export default function CheckoutClient({products,profile,owner,clientKey,approva
   const [retry,setRetry]=useState(0);
   const [method,setMethod]=useState("widget");
   const [bankResult,setBankResult]=useState(null);
+  const [bankDetails,setBankDetails]=useState(null);
+  const [bankError,setBankError]=useState("");
+  const [bankRetry,setBankRetry]=useState(0);
+  const [copyStatus,setCopyStatus]=useState("");
   const widgetRef=useRef(null);
   const requestRef=useRef(false);
   const unique=useId().replace(/[^a-zA-Z0-9_-]/g,"");
@@ -70,7 +74,25 @@ export default function CheckoutClient({products,profile,owner,clientKey,approva
   const amountValid=valid&&Number.isSafeInteger(amount)&&amount>0;
   const keyValid=typeof clientKey==="string"&&/^test_gck_/.test(clientKey);
   const virtualKeyValid=typeof virtualClientKey==="string"&&/^test_ck_/.test(virtualClientKey);
-  const methodReady=method==="bank"|| (method==="virtual"?virtualKeyValid:ready&&keyValid);
+  const methodReady=method==="bank"?!!bankDetails?.accounts?.length:(method==="virtual"?virtualKeyValid:ready&&keyValid);
+
+  useEffect(()=>{
+    if(method!=="bank")return;
+    const controller=new AbortController();
+    setBankDetails(null);setBankError("");setCopyStatus("");
+    (async()=>{
+      try{
+        const res=await fetch("/api/payments/test/bank-accounts",{cache:"no-store",credentials:"same-origin",signal:controller.signal});
+        const data=await res.json();
+        if(!res.ok)throw new Error(data.error||"입금 계좌를 확인하지 못했습니다.");
+        if(!Array.isArray(data.accounts)||!data.accounts.length||!data.accountHolder)throw new Error("등록된 입금 계좌를 확인하지 못했습니다.");
+        if(!controller.signal.aborted)setBankDetails(data);
+      }catch(e){
+        if(!controller.signal.aborted)setBankError(e?.message||"입금 계좌를 불러오지 못했습니다.");
+      }
+    })();
+    return ()=>controller.abort();
+  },[method,bankRetry]);
 
   useEffect(()=>{
     setReady(false);setSdkError("");
@@ -103,7 +125,15 @@ export default function CheckoutClient({products,profile,owner,clientKey,approva
 
   function chooseMethod(value){
     if(busy||requestRef.current)return;
-    setMethod(value);setAgreed(false);setPaymentError("");setBankResult(null);
+    setMethod(value);setAgreed(false);setPaymentError("");setBankResult(null);setBankDetails(null);setBankError("");setCopyStatus("");
+  }
+  async function copyAccount(account){
+    try{
+      await navigator.clipboard.writeText(account.accountNumber);
+      setCopyStatus(account.bank+" 계좌번호가 복사되었습니다. 테스트 기간에는 실제 송금하지 마세요.");
+    }catch{
+      setCopyStatus("자동 복사에 실패했습니다. 계좌번호를 직접 선택해 복사해 주세요.");
+    }
   }
   async function pay(){
     if(!methodReady||!amountValid||!agreed||requestRef.current||bankResult||(method==="widget"&&!widgetRef.current))return;
@@ -181,8 +211,18 @@ export default function CheckoutClient({products,profile,owner,clientKey,approva
           </div>}
           {method==="bank"&&<div className={styles.noteBox}>
             <strong>신농허브 회사 계좌 직접 입금</strong>
-            <p>실제 운영 시 안내된 회사 계좌로 입금하고, 관리자가 입금을 확인한 뒤 배송합니다.</p>
-            <p>현재 테스트 단계에서는 실제 계좌번호를 안내하거나 송금을 받지 않습니다.</p>
+            <p>관리자가 입금을 확인한 뒤 배송하는 방식입니다.</p>
+            <p className={styles.bankWarning} role="note"><strong>실제 입금 금지</strong> — 현재 PG 심사용 테스트 단계입니다. 아래 계좌로 실제 송금하지 마세요.</p>
+            {!bankDetails&&!bankError&&<p className={styles.loading} role="status">입금 계좌를 확인하고 있습니다…</p>}
+            {bankError&&<p className={styles.warning} role="alert">{bankError} <button className={styles.retry} type="button" onClick={()=>setBankRetry(n=>n+1)}>다시 시도</button></p>}
+            {bankDetails&&<div className={styles.bankAccounts}>
+              <div className={styles.accountHolder}><span>예금주</span><strong>{bankDetails.accountHolder}</strong></div>
+              <ul className={styles.accountList}>{bankDetails.accounts.map(account=><li key={account.bank}>
+                <span className={styles.accountBank}>{account.bank}</span><span className={styles.accountNumber}>{account.accountNumber}</span>
+                <button className={styles.accountCopy} type="button" onClick={()=>copyAccount(account)} aria-label={account.bank+" 계좌번호 복사"}>복사</button>
+              </li>)}</ul>
+              {copyStatus&&<p className={styles.copyStatus} role="status">{copyStatus}</p>}
+            </div>}
             {bankResult&&<div className={styles.bankResult} role="status"><strong>테스트 입금 대기</strong><dl><div><dt>확인된 입금 예정금액</dt><dd>{won(bankResult.amount)}</dd></div><div><dt>테스트 번호</dt><dd>{bankResult.orderId}</dd></div></dl><p>입금완료·주문접수·배송으로 처리되지 않았습니다.</p><button className={styles.retry} type="button" onClick={()=>{setBankResult(null);setAgreed(false);}}>다시 테스트</button></div>}
           </div>}
           {paymentError&&<p className={styles.warning} role="alert">{paymentError}</p>}

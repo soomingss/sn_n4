@@ -44,10 +44,11 @@
 .amounts .discount{color:#609166}
 .finalAmount{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:19px 0;border-top:1px solid #dfe7df;border-bottom:1px solid #e2e9e2;margin:12px 0 18px}
 .finalAmount span{font-size:14px;font-weight:650;white-space:nowrap}.finalAmount strong{font-size:25px;color:#507d57;letter-spacing:-.8px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.check{display:flex;gap:9px;align-items:flex-start;font-size:13px;color:#4e5f53;line-height:1.55}
-.check input{margin:4px 0 0;accent-color:#628a68;flex-shrink:0}
-.policyLinks{display:flex;align-items:center;flex-wrap:wrap;gap:9px;font-size:12px;margin:12px 0 18px}
-.policyLinks a,.policyLinks button{color:#54735a;text-decoration:underline;font-size:12px}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:#4e5f53;line-height:1.6}
+.check input{box-sizing:border-box;width:14px;height:14px;margin:3px 0 0;accent-color:#628a68;flex-shrink:0}
+.check span{min-width:0;word-break:keep-all;overflow-wrap:anywhere}
+.policyLinks{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:12px;row-gap:5px;font-size:12px;line-height:1.6;margin:12px 0 18px}
+.policyLinks>a,.policyLinks>button{display:inline-flex;align-items:center;margin:0;padding:0;border:0;background:none;color:#54735a;text-decoration:underline;text-underline-offset:3px;font:inherit;line-height:1.6;text-align:left;white-space:nowrap}
 .payButton{width:100%;padding:15px 9px;background:#5a865f;color:#fff;border:0;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer;font-variant-numeric:tabular-nums}
 .payButton:disabled{background:#a3b5a5;color:#fff;cursor:not-allowed}
 .summaryNote{color:#6b796d;text-align:center;font-size:12px;line-height:1.5;margin:12px 0 0}
@@ -67,3 +68,17 @@
 .bankResult{margin-top:13px;background:#fff;border:1px solid #c9ddca;border-radius:8px;padding:13px;overflow-wrap:anywhere}.bankResult>strong{font-size:15px;color:#406b45}
 .bankResult dl{margin:9px 0;display:grid;gap:6px}.bankResult dl div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:8px}.bankResult dd{margin:0;text-align:right;font-weight:600}
 @media(max-width:900px){.paymentOptions{grid-template-columns:1fr}}
+
+.bankWarning{padding:11px 12px!important;margin:12px 0!important;border-radius:7px;border:1px solid #ead1ca;background:#fff5f3;color:#9b4941!important;line-height:1.6;word-break:keep-all}
+.bankWarning strong{color:#9b4941;font-size:13px}
+.bankAccounts{border:1px solid #dce6dd;background:#fff;border-radius:8px;overflow:hidden;margin:13px 0}
+.accountHolder{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid #dce6dd;background:#f2f7f2;font-size:13px;color:#607263}
+.accountHolder strong{font-size:14px;color:#395642}
+.accountList{list-style:none;margin:0;padding:0 14px}
+.accountList li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:10px;padding:13px 0;border-bottom:1px solid #e9eee9;min-width:0}
+.accountList li:last-child{border:0}.accountBank{font-weight:700;color:#3c5543;font-size:13px}
+.accountNumber{font-size:14px;font-weight:600;color:#2e3931;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;user-select:text}
+.accountCopy{font:inherit;font-size:12px;font-weight:600;color:#466e4d;border:1px solid #cbdcca;border-radius:6px;background:#f5f9f5;padding:6px 11px;cursor:pointer;white-space:nowrap}
+.accountCopy:hover{background:#e9f2e8}.accountCopy:focus-visible{outline:2px solid #5a865f;outline-offset:2px}
+.copyStatus{padding:9px 14px;margin:0!important;font-size:12px;color:#54735a!important;border-top:1px solid #e5ebe5}
+@media(max-width:480px){.accountList{padding:0 10px}.accountList li{grid-template-columns:40px minmax(0,1fr) auto;gap:6px}.accountNumber{font-size:13px}.accountCopy{padding:5px 9px}.accountHolder{padding:10px}}
