@@ -26,7 +26,7 @@ function config() {
 export function getOrderAlertStatus() {
   const c = config();
   const apiReady = !!(c.apiKey && c.apiSecret);
-  const channelReady = /^PF[0-9A-Za-z]+$/.test(c.pfId);
+  const channelReady = /^(?:PF|KA01PF)[0-9A-Za-z]+$/.test(c.pfId);
   const templateReady = /^KA[0-9A-Za-z]+$/.test(c.templateId);
   const recipientReady = /^010[0-9]{8}$/.test(c.to);
   const configured = apiReady && channelReady && templateReady && recipientReady;
