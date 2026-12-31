@@ -28,7 +28,7 @@ export function PaymentComingSoon({showReviewLink}) {
     <div className={styles.methods} aria-label="도입 예정 결제수단">
       {["신용·체크·법인카드","실시간 계좌이체","가상계좌","간편결제"].map(method=><span key={method}>{method}</span>)}
     </div>
-    <p className={styles.note}>전자결제는 PG 계약 및 심사 완료 후 이용하실 수 있습니다. 현재는 기존과 동일하게 주문이 접수됩니다.</p>
+    <p className={styles.note}>전자결제는 PG 계약 및 심사 완료 후 이용하실 수 있습니다. 현재는 결제하기를 눌러도 실제 결제 없이 주문만 접수됩니다.</p>
     {showReviewLink && <Link className={styles.reviewLink} href="/cart?pgReview=1">PG 심사용 결제 테스트 →</Link>}
   </section>;
 }

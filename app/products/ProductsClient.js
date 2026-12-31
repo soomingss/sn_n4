@@ -369,7 +369,7 @@ function CartPanel({refundPolicy,items,totalPrice,shippingFee,deliveryRequest,se
         {fullPage && !editOrderId && (pgReview
           ? <PaymentReview key={String(totalPrice+shippingFee)} clientKey={pgTestClientKey} items={items} amount={totalPrice+shippingFee}/>
           : <PaymentComingSoon showReviewLink={showPGReviewLink}/>)}
-        <div className="orderCartActions">{pgReview && fullPage ? <Link className="orderReviewButton cartContinue" href="/cart">일반 주문 화면으로 돌아가기</Link> : reviewBeforeOrder&&!fullPage?<Link className="orderSubmit orderReviewButton" href={cartHref}>주문 내용 확인</Link>:<button className="orderSubmit" disabled={submitting} onClick={prepareOrder}>{submitting?"처리중...":editOrderId?"주문 수정 저장":fullPage?"주문 접수":"주문하기"}</button>}</div>
+        <div className="orderCartActions">{pgReview && fullPage ? <Link className="orderReviewButton cartContinue" href="/cart">일반 주문 화면으로 돌아가기</Link> : reviewBeforeOrder&&!fullPage?<Link className="orderSubmit orderReviewButton" href={cartHref}>주문 내용 확인</Link>:<button className="orderSubmit" disabled={submitting} onClick={prepareOrder}>{submitting?"처리중...":editOrderId?"주문 수정 저장":fullPage?"결제하기":"주문하기"}</button>}</div>
         </div>
       </>:fullPage?<div className="fullCartEmpty"><CartIcon size={56}/><h3>아직 담은 약재가 없습니다.</h3><p>{message||"약재주문 화면에서 필요한 상품을 담아 주세요."}</p><Link className="cartContinue" href={catalogHref}>약재 둘러보기</Link></div>:<div className="cartEmpty">주문할 제품을 담아주세요.</div>}
     </aside>
