@@ -22,3 +22,5 @@
 @media(max-width:540px){.panel{padding:12px}.result{margin:22px 14px;padding:20px}.heading h3{font-size:16px}}
 
 .total{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0 14px;color:#33463a;font-size:14px}.total strong{font-size:18px;color:#416849;font-weight:700;font-variant-numeric:tabular-nums}
+
+.payLink{text-align:center;text-decoration:none;color:white!important;box-sizing:border-box}

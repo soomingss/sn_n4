@@ -25,7 +25,7 @@ function getInitial(text="") {
 }
 function money(v){if(v===null||v===undefined||v==="")return"단가 문의";return`${Number(v).toLocaleString("ko-KR")}원`}
 
-export default function ProductsClient({products=[],companyName="",adminManual=false,partners=[],pricesByGrade={},adminPricePreview=false,adminPrices={},parcelShippingNotice="",cartPage=false,recentOrders=[],kakaoChannelUrl="",deliveryDraftOwner="",refundPolicy,readOnly=false,signedIn=false,pgReview=false,pgTestClientKey=""}){
+export default function ProductsClient({products=[],companyName="",adminManual=false,partners=[],pricesByGrade={},adminPricePreview=false,adminPrices={},parcelShippingNotice="",cartPage=false,recentOrders=[],kakaoChannelUrl="",deliveryDraftOwner="",refundPolicy,readOnly=false,signedIn=false,pgReview=false}){
   const [query,setQuery]=useState("");
   const [inStockOnly, setInStockOnly] = useState(false);
   const [detailProduct,setDetailProduct]=useState(null);
@@ -165,7 +165,7 @@ export default function ProductsClient({products=[],companyName="",adminManual=f
 
   if(cartPage)return <section className="cartPage contentWidth">
     <div className="cartPageIntro"><div><CartIcon size={32}/><h2>주문할 약재를 확인해 주세요</h2><p className="checkoutStockNotice">현재 PG 심사용 테스트 단계입니다. 실제 결제·주문·배송은 진행되지 않습니다.</p><p>{cartLoaded?`${cartItems.length}개 품목 · ${totalQty}개`:"담은 상품을 불러오고 있습니다."}</p></div><div className="cartPageActions">{cartItems.length>0&&<button type="button" className="cartClearAll" disabled={submitting} onClick={clearCart}>전체 비우기</button>}<Link className="cartContinue" href={catalogHref}>쇼핑 계속하기</Link></div></div>
-    {!cartLoaded?<p className="cartLoading" role="status">상품과 가격을 확인하고 있습니다.</p>:<CartPanel refundPolicy={refundPolicy} cartHref={cartHref} catalogHref={catalogHref} fullPage pgReview={pgReview} pgTestClientKey={pgTestClientKey} setCartQty={setCartQty} parcelShippingNotice={parcelShippingNotice} items={cartItems} totalPrice={totalPrice} shippingFee={shippingFee} deliveryRequest={deliveryRequest} setDeliveryRequest={updateDeliveryRequest} changeCartQty={changeCartQty} removeCart={removeCart} prepareOrder={prepareOrder} message={message} submitting={submitting} editOrderId={editOrderId} companyName={companyName}/>}
+    {!cartLoaded?<p className="cartLoading" role="status">상품과 가격을 확인하고 있습니다.</p>:<CartPanel refundPolicy={refundPolicy} cartHref={cartHref} catalogHref={catalogHref} fullPage pgReview={pgReview} setCartQty={setCartQty} parcelShippingNotice={parcelShippingNotice} items={cartItems} totalPrice={totalPrice} shippingFee={shippingFee} deliveryRequest={deliveryRequest} setDeliveryRequest={updateDeliveryRequest} changeCartQty={changeCartQty} removeCart={removeCart} prepareOrder={prepareOrder} message={message} submitting={submitting} editOrderId={editOrderId} companyName={companyName}/>}
   </section>;
 
   return (
@@ -298,8 +298,7 @@ function CartUnitPrice({ item, showUnit = false }) {
   </div>;
 }
 
-function CartPanel({refundPolicy,items,totalPrice,shippingFee,deliveryRequest,setDeliveryRequest,changeCartQty,removeCart,prepareOrder,message,submitting,editOrderId,companyName,parcelShippingNotice,fullPage=false,setCartQty,reviewBeforeOrder=false,pgReview=false,pgTestClientKey="",cartHref="/cart",catalogHref="/products"}){
-  const [paymentBusy,setPaymentBusy]=useState(false);
+function CartPanel({refundPolicy,items,totalPrice,shippingFee,deliveryRequest,setDeliveryRequest,changeCartQty,removeCart,prepareOrder,message,submitting,editOrderId,companyName,parcelShippingNotice,fullPage=false,setCartQty,reviewBeforeOrder=false,pgReview=false,cartHref="/cart",catalogHref="/products"}){
   const stockNotice = "주문 접수 후 재고를 확인하며, 재고가 부족하거나 출고 일정이 달라지면 연락드리겠습니다.";
   const shippingCutoffs = (
       <dl className="cartShippingCutoffs">
@@ -323,9 +322,9 @@ function CartPanel({refundPolicy,items,totalPrice,shippingFee,deliveryRequest,se
         {fullPage?<div className="fullCartItems" role="list">{items.map(item=><article className="fullCartItem" key={item.id} role="listitem">
           <div className="fullCartPhoto"><ProductImage src={item.image_url} name={item.name} origin={item.origin}/></div>
           <div className="fullCartProduct"><h3>{productDisplayName(item.name,item.origin)}</h3><p>{productSpecs(item)}</p><CartUnitPrice item={item} showUnit /></div>
-          <div className="fullCartQty"><button type="button" disabled={item.quantity<=1||submitting||paymentBusy} onClick={()=>changeCartQty(item.id,-1)} aria-label={`${item.name} 수량 줄이기`}>−</button><CartQuantityInput item={item} setCartQty={setCartQty} disabled={submitting||paymentBusy} /><button type="button" disabled={submitting||paymentBusy} onClick={()=>changeCartQty(item.id,1)} aria-label={`${item.name} 수량 늘리기`}>＋</button></div>
+          <div className="fullCartQty"><button type="button" disabled={item.quantity<=1||submitting} onClick={()=>changeCartQty(item.id,-1)} aria-label={`${item.name} 수량 줄이기`}>−</button><CartQuantityInput item={item} setCartQty={setCartQty} disabled={submitting} /><button type="button" disabled={submitting} onClick={()=>changeCartQty(item.id,1)} aria-label={`${item.name} 수량 늘리기`}>＋</button></div>
           <div className="fullCartLineTotal"><span>상품금액</span><b>{money(item.price==null?null:Number(item.price)*item.quantity)}</b></div>
-          <button type="button" className="fullCartRemove" disabled={submitting||paymentBusy} onClick={()=>removeCart(item.id)} aria-label={`${item.name} 삭제`}>삭제</button>
+          <button type="button" className="fullCartRemove" disabled={submitting} onClick={()=>removeCart(item.id)} aria-label={`${item.name} 삭제`}>삭제</button>
         </article>)}</div>:<div className="orderCartItems">{items.map(item=><div className="orderCartItem" key={item.id}>
           <div>
             <b className="orderCartItemName">
@@ -337,7 +336,7 @@ function CartPanel({refundPolicy,items,totalPrice,shippingFee,deliveryRequest,se
           <div className="orderCartItemTotals">
             <div className="cartQty">
               <button onClick={()=>changeCartQty(item.id,-1)}>−</button>
-              <CartQuantityInput item={item} setCartQty={setCartQty} disabled={submitting||paymentBusy} />
+              <CartQuantityInput item={item} setCartQty={setCartQty} disabled={submitting} />
               <button onClick={()=>changeCartQty(item.id,1)}>+</button>
             </div>
             <strong aria-label="상품 합계">{money(item.price==null?null:Number(item.price)*item.quantity)}</strong>
@@ -345,7 +344,7 @@ function CartPanel({refundPolicy,items,totalPrice,shippingFee,deliveryRequest,se
           <button className="cartRemove" onClick={()=>removeCart(item.id)}>삭제</button>
         </div>)}</div>}
         <div className={fullPage?"fullCartCheckout":"cartCheckout"}>
-        {(fullPage || !reviewBeforeOrder) && <label className="deliveryRequest"><span>배송 요청사항 (선택)</span><textarea rows={3} maxLength={DELIVERY_REQUEST_MAX_LENGTH} value={deliveryRequest} disabled={submitting||paymentBusy} onChange={e=>setDeliveryRequest(e.target.value)} placeholder="예: 도착 전 연락 부탁드립니다."/><small>500자 이내로 입력해 주세요.</small></label>}
+        {(fullPage || !reviewBeforeOrder) && <label className="deliveryRequest"><span>배송 요청사항 (선택)</span><textarea rows={3} maxLength={DELIVERY_REQUEST_MAX_LENGTH} value={deliveryRequest} disabled={submitting} onChange={e=>setDeliveryRequest(e.target.value)} placeholder="예: 도착 전 연락 부탁드립니다."/><small>500자 이내로 입력해 주세요.</small></label>}
         {fullPage && <div className="orderTotal"><span>총 상품금액</span><b>{money(totalPrice)}</b></div>}
         <div className="orderTotal orderShippingFee"><span>배송비</span><b>{money(shippingFee)}</b></div>
         <div className="orderTotal"><span>{fullPage ? "총 주문금액" : "주문 예상금액"}</span><b>{money(totalPrice + shippingFee)}</b></div>
@@ -368,8 +367,8 @@ function CartPanel({refundPolicy,items,totalPrice,shippingFee,deliveryRequest,se
           {refundPolicy ? <RefundPolicyDialog shortLabel>{refundPolicy}</RefundPolicyDialog> : <a className="orderPolicyLink" href="/order-delivery/returns#refund-policy" target="_blank" rel="noopener noreferrer" aria-label="교환·반품 및 환불 안내 보기 (새 창)">교환·반품 및 환불 안내</a>}
         </div> : refundPolicy ? <RefundPolicyDialog>{refundPolicy}</RefundPolicyDialog> : <a className="orderPolicyLink" href="/order-delivery/returns#refund-policy" target="_blank" rel="noopener noreferrer" aria-label="교환·반품 및 환불 안내 보기 (새 창)">교환·반품 및 환불 안내 보기 ↗</a>}
         {fullPage && !editOrderId
-          ? <PaymentReview key={JSON.stringify(items.map(i=>[i.id,i.quantity,i.price]))} clientKey={pgTestClientKey} items={items} amount={totalPrice+shippingFee} disabled={submitting} onBusyChange={setPaymentBusy}/>
-          : <div className="orderCartActions">{reviewBeforeOrder&&!fullPage?<Link className="orderSubmit orderReviewButton" href={cartHref}>주문 내용 확인</Link>:<button className="orderSubmit" disabled={submitting||paymentBusy} onClick={prepareOrder}>{submitting?"처리중...":editOrderId?"주문 수정 저장":"주문하기"}</button>}</div>}
+          ? <PaymentReview key={JSON.stringify(items.map(i=>[i.id,i.quantity,i.price]))} items={items} amount={totalPrice+shippingFee} disabled={submitting}/>
+          : <div className="orderCartActions">{reviewBeforeOrder&&!fullPage?<Link className="orderSubmit orderReviewButton" href={cartHref}>주문 내용 확인</Link>:<button className="orderSubmit" disabled={submitting} onClick={prepareOrder}>{submitting?"처리중...":editOrderId?"주문 수정 저장":"주문하기"}</button>}</div>}
         </div>
       </>:fullPage?<div className="fullCartEmpty"><CartIcon size={56}/><h3>아직 담은 약재가 없습니다.</h3><p>{message||"약재주문 화면에서 필요한 상품을 담아 주세요."}</p><Link className="cartContinue" href={catalogHref}>약재 둘러보기</Link></div>:<div className="cartEmpty">주문할 제품을 담아주세요.</div>}
     </aside>

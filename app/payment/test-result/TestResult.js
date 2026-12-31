@@ -30,6 +30,6 @@ export default function TestResult({result,orderId,paymentKey,amount}){
     {state==="waiting_deposit"&&<p>가상계좌 발급만 완료된 상태입니다. 입금이 확인된 것은 아닙니다.</p>}
     {message&&<p role="alert" className={styles.error}>{message}</p>}
     <p className={styles.notice}>실제 결제 또는 주문 접수는 발생하지 않았으며 거래잔액과 장바구니는 변경되지 않습니다.</p>
-    <Link href="/cart">장바구니로 돌아가기</Link>
+    <Link href="/checkout">주문·결제 화면으로 돌아가기</Link>
   </section>;
 }
