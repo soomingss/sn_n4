@@ -8,8 +8,8 @@ function sign(value) {
   if(!secret)throw new Error("Payment test configuration missing");
   return crypto.createHmac("sha256",secret).update("shinnong-payment-test:"+value).digest("base64url");
 }
-export function issueQuote({uid,amount}) {
-  const quote={uid,amount,orderId:"sh-test-"+crypto.randomUUID(),expires:Date.now()+TEST_QUOTE_TTL*1000};
+export function issueQuote({uid,amount,method="widget"}) {
+  const quote={uid,amount,method,orderId:"sh-test-"+crypto.randomUUID(),expires:Date.now()+TEST_QUOTE_TTL*1000};
   const value=Buffer.from(JSON.stringify(quote)).toString("base64url");
   return {quote,token:value+"."+sign(value)};
 }

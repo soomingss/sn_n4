@@ -13,7 +13,7 @@ import styles from "./checkout.module.css";
 
 const won=value=>Number(value).toLocaleString("ko-KR")+"원";
 
-function PaymentSummary({base,discount,shipping,amount,agreed,onAgree,busy,ready,valid,onPay,refundPolicy}){
+function PaymentSummary({base,discount,shipping,amount,agreed,onAgree,busy,ready,valid,onPay,refundPolicy,method,bankResult}){
   return <aside className={styles.summary} aria-label="최종 결제금액">
     <h2>결제금액</h2>
     <dl className={styles.amounts}>
@@ -24,12 +24,12 @@ function PaymentSummary({base,discount,shipping,amount,agreed,onAgree,busy,ready
     <div className={styles.finalAmount}><span>총 결제금액</span><strong>{won(amount)}</strong></div>
     <label className={styles.check}><input type="checkbox" checked={agreed} disabled={busy} onChange={e=>onAgree(e.target.checked)}/><span>주문 내용 및 배송·교환·반품 안내를 확인하고 테스트 결제에 동의합니다.</span></label>
     <div className={styles.policyLinks}><Link href="/order-delivery" target="_blank" rel="noopener noreferrer">주문·배송 안내 ↗</Link><RefundPolicyDialog shortLabel>{refundPolicy}</RefundPolicyDialog></div>
-    <button className={styles.payButton} type="button" onClick={onPay} disabled={!ready||!valid||!agreed||busy}>{busy?"결제 진행 중…":won(amount)+" 결제하기"}</button>
-    <p className={styles.summaryNote}>실제 출금 없이 진행되는 테스트 결제입니다.</p>
+    <button className={styles.payButton} type="button" onClick={onPay} disabled={!ready||!valid||!agreed||busy||!!bankResult}>{busy?"처리 중…":bankResult?"테스트 입금 대기":method==="bank"?"무통장입금 테스트":method==="virtual"?"가상계좌 발급 테스트":won(amount)+" 결제하기"}</button>
+    <p className={styles.summaryNote}>{method==="bank"?"실제 송금·주문 없이 입금 대기 상태만 확인합니다.":"실제 출금 없이 진행되는 테스트 결제입니다."}</p>
   </aside>;
 }
 
-export default function CheckoutClient({products,profile,owner,clientKey,approvalConfigured,showKeyStatus,refundPolicy,shippingNotice}){
+export default function CheckoutClient({products,profile,owner,clientKey,approvalConfigured,virtualClientKey,virtualApprovalConfigured,showKeyStatus,refundPolicy,shippingNotice}){
   const [items,setItems]=useState([]);
   const [loaded,setLoaded]=useState(false);
   const [deliveryRequest,setDeliveryRequest]=useState("");
@@ -41,6 +41,8 @@ export default function CheckoutClient({products,profile,owner,clientKey,approva
   const [busy,setBusy]=useState(false);
   const [agreed,setAgreed]=useState(false);
   const [retry,setRetry]=useState(0);
+  const [method,setMethod]=useState("widget");
+  const [bankResult,setBankResult]=useState(null);
   const widgetRef=useRef(null);
   const requestRef=useRef(false);
   const unique=useId().replace(/[^a-zA-Z0-9_-]/g,"");
@@ -67,11 +69,13 @@ export default function CheckoutClient({products,profile,owner,clientKey,approva
   const amount=subtotal+shipping;
   const amountValid=valid&&Number.isSafeInteger(amount)&&amount>0;
   const keyValid=typeof clientKey==="string"&&/^test_gck_/.test(clientKey);
+  const virtualKeyValid=typeof virtualClientKey==="string"&&/^test_ck_/.test(virtualClientKey);
+  const methodReady=method==="bank"|| (method==="virtual"?virtualKeyValid:ready&&keyValid);
 
   useEffect(()=>{
-    if(!amountValid||!keyValid)return;
-    let active=true,methods,agreement;
     setReady(false);setSdkError("");
+    if(method!=="widget"||!amountValid||!keyValid)return;
+    let active=true,methods,agreement;
     (async()=>{
       try{
         const TossPayments=await loadTossSDK();
@@ -90,27 +94,41 @@ export default function CheckoutClient({products,profile,owner,clientKey,approva
       }
     })();
     return ()=>{active=false;widgetRef.current=null;try{methods?.destroy?.();agreement?.destroy?.()}catch{}};
-  },[amountValid,keyValid,amount,clientKey,methodsId,agreementId,retry]);
+  },[method,amountValid,keyValid,amount,clientKey,methodsId,agreementId,retry]);
 
   function updateNote(value){
     setDeliveryRequest(value);
     try{sessionStorage.setItem(noteKey,value);}catch{}
   }
 
+  function chooseMethod(value){
+    if(busy||requestRef.current)return;
+    setMethod(value);setAgreed(false);setPaymentError("");setBankResult(null);
+  }
   async function pay(){
-    if(!ready||!amountValid||!agreed||!widgetRef.current||requestRef.current)return;
+    if(!methodReady||!amountValid||!agreed||requestRef.current||bankResult||(method==="widget"&&!widgetRef.current))return;
     requestRef.current=true;setBusy(true);setPaymentError("");
     try{
-      const response=await fetch("/api/payments/test/prepare",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({items:items.map(i=>({product_id:i.id,quantity:i.quantity})),amount})});
+      const response=await fetch("/api/payments/test/prepare",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({items:items.map(i=>({product_id:i.id,quantity:i.quantity})),amount,method})});
       const data=await response.json();
       if(!response.ok)throw new Error(data.error||"결제금액을 확인하지 못했습니다.");
       if(data.amount!==amount)throw new Error("상품금액이 변경되었습니다. 장바구니에서 다시 확인해 주세요.");
+      if(method==="bank"){
+        if(data.state!=="bank_waiting_deposit")throw new Error("테스트 입금 대기 상태를 확인하지 못했습니다.");
+        setBankResult({amount:data.amount,orderId:data.orderId});
+        return;
+      }
       const origin=window.location.origin;
-      await widgetRef.current.requestPayment({
+      const options={
         orderId:data.orderId,orderName:"신농허브 약재 주문 "+items.length+"품목 (테스트)",
         successUrl:origin+"/payment/test-result?result=success",
         failUrl:origin+"/payment/test-result?result=fail"
-      });
+      };
+      if(method==="virtual"){
+        const TossPayments=await loadTossSDK();
+        const payment=TossPayments(virtualClientKey).payment({customerKey:crypto.randomUUID()});
+        await payment.requestPayment({...options,method:"VIRTUAL_ACCOUNT",amount:{currency:"KRW",value:data.amount},virtualAccount:{validHours:24}});
+      }else await widgetRef.current.requestPayment(options);
     }catch(e){setPaymentError(e?.message||"결제 요청에 실패했습니다. 다시 시도해 주세요.");}
     finally{requestRef.current=false;setBusy(false);}
   }
@@ -140,18 +158,37 @@ export default function CheckoutClient({products,profile,owner,clientKey,approva
           <div className={styles.noteBox}><strong>배송 안내</strong><p>직접 배송: 오전 10시 30분 마감 · 택배: 오후 3시 30분 마감</p>{shippingNotice&&<p>{shippingNotice}</p>}<p className={styles.warning}>주문 접수 후 재고를 확인하며, 재고 부족 또는 출고 일정 변경 시 연락드립니다.</p></div>
         </section>
         <section className={styles.card} aria-labelledby="checkout-payment">
-          <div className={styles.sectionHead}><h2 id="checkout-payment">결제수단 선택</h2><span>토스페이먼츠</span></div>
-          {showKeyStatus&&!approvalConfigured&&<p className={styles.warning}>가맹점 테스트 승인 키가 아직 설정되지 않았습니다. 결제창 인증까지만 확인할 수 있습니다.</p>}
-          {!keyValid&&<p role="alert" className={styles.warning}>테스트용 클라이언트 키 설정을 확인해 주세요.</p>}
+          <div className={styles.sectionHead}><h2 id="checkout-payment">결제수단 선택</h2></div>
+          <fieldset className={styles.paymentOptions} aria-label="결제 방식">
+            <label className={styles.paymentOption}><input type="radio" name="checkout-payment-method" value="widget" checked={method==="widget"} disabled={busy} onChange={()=>chooseMethod("widget")}/><span><strong>카드·간편결제</strong><small>토스페이먼츠 · 네이버페이·카카오페이 등</small></span></label>
+            <label className={styles.paymentOption}><input type="radio" name="checkout-payment-method" value="virtual" checked={method==="virtual"} disabled={busy} onChange={()=>chooseMethod("virtual")}/><span><strong>무통장입금 (가상계좌)</strong><small>토스페이먼츠 · 주문별 계좌 발급</small></span></label>
+            <label className={styles.paymentOption}><input type="radio" name="checkout-payment-method" value="bank" checked={method==="bank"} disabled={busy} onChange={()=>chooseMethod("bank")}/><span><strong>무통장입금 (회사 계좌)</strong><small>신농허브 · 입금 확인 후 배송</small></span></label>
+          </fieldset>
           {!amountValid&&<p role="alert" className={styles.warning}>결제할 수 없는 상품 또는 금액이 포함되어 있습니다. 장바구니에서 상품을 확인해 주세요.</p>}
-          {!ready&&amountValid&&keyValid&&!sdkError&&<div className={styles.loading} role="status">결제수단을 불러오고 있습니다…</div>}
-          <div id={methodsId} className={styles.widget}/>
-          <div id={agreementId} className={styles.widget}/>
-          {sdkError&&<p className={styles.warning} role="alert">{sdkError} <button className={styles.retry} type="button" onClick={()=>setRetry(n=>n+1)}>다시 시도</button></p>}
+          {method==="widget"&&<>
+            {showKeyStatus&&!approvalConfigured&&<p className={styles.warning}>가맹점 테스트 승인 키가 아직 설정되지 않았습니다. 결제창 인증까지만 확인할 수 있습니다.</p>}
+            {!keyValid&&<p role="alert" className={styles.warning}>테스트용 클라이언트 키 설정을 확인해 주세요.</p>}
+            {!ready&&amountValid&&keyValid&&!sdkError&&<div className={styles.loading} role="status">결제수단을 불러오고 있습니다…</div>}
+            <div id={methodsId} className={styles.widget}/>
+            <div id={agreementId} className={styles.widget}/>
+            {sdkError&&<p className={styles.warning} role="alert">{sdkError} <button className={styles.retry} type="button" onClick={()=>setRetry(n=>n+1)}>다시 시도</button></p>}
+          </>}
+          {method==="virtual"&&<div className={styles.noteBox}>
+            <strong>토스페이먼츠 가상계좌</strong>
+            <p>은행을 선택하면 주문 전용 계좌가 발급됩니다. 입금이 확인되기 전에는 결제완료로 처리되지 않습니다.</p>
+            <p>테스트 계좌에는 실제 송금하지 마세요.</p>
+            {!virtualKeyValid?<p className={styles.warning}>가상계좌 테스트용 API 연동 키가 아직 연결되지 않았습니다. 연결 후 발급을 테스트할 수 있습니다.</p>:!virtualApprovalConfigured&&<p className={styles.warning}>테스트 승인 키를 설정하면 계좌 발급까지 확인할 수 있습니다.</p>}
+          </div>}
+          {method==="bank"&&<div className={styles.noteBox}>
+            <strong>신농허브 회사 계좌 직접 입금</strong>
+            <p>실제 운영 시 안내된 회사 계좌로 입금하고, 관리자가 입금을 확인한 뒤 배송합니다.</p>
+            <p>현재 테스트 단계에서는 실제 계좌번호를 안내하거나 송금을 받지 않습니다.</p>
+            {bankResult&&<div className={styles.bankResult} role="status"><strong>테스트 입금 대기</strong><dl><div><dt>확인된 입금 예정금액</dt><dd>{won(bankResult.amount)}</dd></div><div><dt>테스트 번호</dt><dd>{bankResult.orderId}</dd></div></dl><p>입금완료·주문접수·배송으로 처리되지 않았습니다.</p><button className={styles.retry} type="button" onClick={()=>{setBankResult(null);setAgreed(false);}}>다시 테스트</button></div>}
+          </div>}
           {paymentError&&<p className={styles.warning} role="alert">{paymentError}</p>}
         </section>
       </div>
-      <PaymentSummary base={base} discount={discount} shipping={shipping} amount={amount} agreed={agreed} onAgree={setAgreed} busy={busy} ready={ready} valid={amountValid&&keyValid} onPay={pay} refundPolicy={refundPolicy}/>
+      <PaymentSummary base={base} discount={discount} shipping={shipping} amount={amount} agreed={agreed} onAgree={setAgreed} busy={busy} ready={methodReady} valid={amountValid} onPay={pay} refundPolicy={refundPolicy} method={method} bankResult={bankResult}/>
     </div>
   </main>;
 }

@@ -11,6 +11,9 @@ export async function POST(request){
     const s=await getCurrentSession();
     if(!canTest(s))return failure("승인된 거래처만 테스트 결제를 이용할 수 있습니다.",403);
     const body=await request.json().catch(()=>({}));
+    const method=body.method??"widget";
+    if(!["widget","virtual","bank"].includes(method))return failure("지원하지 않는 결제수단입니다.");
+    if(method==="virtual"&&!/^test_ck_/.test(process.env.TOSS_TEST_VIRTUAL_CLIENT_KEY||""))return failure("가상계좌 테스트 연동 키가 설정되지 않았습니다.",503);
     const items=Array.isArray(body.items)?body.items.map(i=>({id:Number(i?.product_id),quantity:Number(i?.quantity)})):[];
     if(!items.length||items.length>500||items.some(i=>!Number.isSafeInteger(i.id)||i.id<1||!Number.isSafeInteger(i.quantity)||i.quantity<1||i.quantity>2147483647)||new Set(items.map(i=>i.id)).size!==items.length)return failure("상품 또는 수량을 확인해 주세요.");
     // This is a read-only quote. Never call save_web_order or write to the ledger.
@@ -29,7 +32,8 @@ export async function POST(request){
     }
     const amount=subtotal+(subtotal<=100000?5000:0);
     if(!Number.isSafeInteger(amount)||amount<=0||body.amount!==amount)return failure("주문금액이 변경되었습니다. 장바구니 화면을 새로고침해 주세요.",409);
-    const {quote,token}=issueQuote({uid:s.user.id,amount});
+    const {quote,token}=issueQuote({uid:s.user.id,amount,method});
+    if(method==="bank")return NextResponse.json({state:"bank_waiting_deposit",amount,orderId:quote.orderId});
     const res=NextResponse.json({amount,orderId:quote.orderId});
     res.cookies.set(TEST_QUOTE_COOKIE,token,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/api/payments/test",maxAge:TEST_QUOTE_TTL});
     return res;
