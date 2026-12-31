@@ -24,7 +24,7 @@ function PaymentSummary({base,discount,shipping,amount,agreed,onAgree,busy,ready
     <div className={styles.finalAmount}><span>총 결제금액</span><strong>{won(amount)}</strong></div>
     <label className={styles.check}><input type="checkbox" checked={agreed} disabled={busy} onChange={e=>onAgree(e.target.checked)}/><span>주문 내용 및 배송·교환·반품 안내를 확인하고 테스트 결제에 동의합니다.</span></label>
     <div className={styles.policyLinks}><Link href="/order-delivery" target="_blank" rel="noopener noreferrer">주문·배송 안내 ↗</Link><RefundPolicyDialog shortLabel>{refundPolicy}</RefundPolicyDialog></div>
-    <button className={styles.payButton} type="button" onClick={onPay} disabled={!ready||!valid||!agreed||busy||!!bankResult}>{busy?"처리 중…":bankResult?"테스트 입금 대기":method==="bank"?"무통장입금 테스트":method==="virtual"?"가상계좌 발급 테스트":won(amount)+" 결제하기"}</button>
+    <button className={styles.payButton} type="button" onClick={onPay} disabled={!ready||!valid||!agreed||busy||!!bankResult}>{busy?"처리 중…":bankResult?"테스트 입금 대기":method==="bank"?"무통장입금 테스트":method==="virtual"?"은행 선택하기 (테스트)":won(amount)+" 결제하기"}</button>
     <p className={styles.summaryNote}>{method==="bank"?"실제 송금·주문 없이 입금 대기 상태만 확인합니다.":"실제 출금 없이 진행되는 테스트 결제입니다."}</p>
   </aside>;
 }
@@ -205,7 +205,7 @@ export default function CheckoutClient({products,profile,owner,clientKey,approva
           </>}
           {method==="virtual"&&<div className={styles.noteBox}>
             <strong>토스페이먼츠 가상계좌</strong>
-            <p>은행을 선택하면 주문 전용 계좌가 발급됩니다. 입금이 확인되기 전에는 결제완료로 처리되지 않습니다.</p>
+            <p>주문 내용 확인에 동의한 뒤 ‘은행 선택하기 (테스트)’를 누르면 토스페이먼츠 은행 선택창이 열립니다. 은행을 선택하면 주문 전용 가상계좌 발급 절차가 진행되며, 입금 확인 전에는 결제완료로 처리되지 않습니다.</p>
             <p>테스트 계좌에는 실제 송금하지 마세요.</p>
             {!virtualKeyValid?<p className={styles.warning}>가상계좌 테스트용 API 연동 키가 아직 연결되지 않았습니다. 연결 후 발급을 테스트할 수 있습니다.</p>:!virtualApprovalConfigured&&<p className={styles.warning}>테스트 승인 키를 설정하면 계좌 발급까지 확인할 수 있습니다.</p>}
           </div>}
