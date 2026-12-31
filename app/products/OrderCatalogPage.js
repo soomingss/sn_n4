@@ -33,7 +33,7 @@ async function loadRecentOrders(userId) {
   }
 }
 
-export default async function OrderCatalogPage({cartPage=false}){
+export default async function OrderCatalogPage({cartPage=false,pgReview=false}){
   const title = cartPage ? "담은 약재" : "약재주문";
   const settingsPromise = getSiteSettings();
   const [s, settings, deliveryContent] = await Promise.all([
@@ -41,7 +41,7 @@ export default async function OrderCatalogPage({cartPage=false}){
     settingsPromise.then(settings => getSiteContent("order_delivery", settings)),
   ]);
   const canOrder = !!s && (s.profile?.status === "approved" || s.profile?.role === "admin");
-  if(cartPage && !s)redirect(`/login?next=${encodeURIComponent("/cart")}`);
+  if(cartPage && !s)redirect(`/login?next=${encodeURIComponent(pgReview?"/cart?pgReview=1":"/cart")}`);
   if(cartPage && !canOrder)return <main><section className="companyHero"><div className="companyHeroCopy">{settings.company_name_en ? <p>{settings.company_name_en}</p> : null}<h1>{title}</h1><span>HOME &gt; {title}</span></div></section><section className="approvalNotice contentWidth"><h1>거래처 승인 후 이용 가능합니다.</h1><p>관리자 승인 완료 후 약재주문를 이용하실 수 있습니다.</p></section></main>;
 
   const recentOrdersPromise = !canOrder || cartPage || s.profile?.role === "admin"
@@ -74,5 +74,5 @@ export default async function OrderCatalogPage({cartPage=false}){
 
   const recentOrders = await recentOrdersPromise;
 
-  return <main><section className="companyHero"><div className="companyHeroCopy">{settings.company_name_en ? <p>{settings.company_name_en}</p> : null}<h1>{title}</h1><span>HOME &gt; {title}</span></div></section>{loadError?<section className="approvalNotice contentWidth"><h1>상품 조회 오류</h1><p>{loadError}</p></section>:<ProductsClient key={canOrder ? s.user.id : "public"} cartPage={cartPage} refundPolicy={canOrder ? <RefundPolicy content={deliveryContent} settings={settings}/> : null} deliveryDraftOwner={canOrder ? s.user.id : ""} readOnly={!canOrder} signedIn={!!s} recentOrders={recentOrders} kakaoChannelUrl={settings.kakao_channel_url || ""} parcelShippingNotice={deliveryContent.parcel_shipping_notice||""} products={products} companyName={canOrder ? s.profile?.company_name || "" : ""} adminPricePreview={canOrder && s.profile?.role==="admin"} adminPrices={adminPrices} />}</main>
+  return <main><section className="companyHero"><div className="companyHeroCopy">{settings.company_name_en ? <p>{settings.company_name_en}</p> : null}<h1>{title}</h1><span>HOME &gt; {title}</span></div></section>{loadError?<section className="approvalNotice contentWidth"><h1>상품 조회 오류</h1><p>{loadError}</p></section>:<ProductsClient key={canOrder ? s.user.id : "public"} cartPage={cartPage} pgReview={cartPage && pgReview && canOrder} showPGReviewLink={canOrder && s.profile?.role==="admin"} pgTestClientKey={cartPage && pgReview && canOrder ? (process.env.TOSS_TEST_WIDGET_CLIENT_KEY || "test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm") : ""} refundPolicy={canOrder ? <RefundPolicy content={deliveryContent} settings={settings}/> : null} deliveryDraftOwner={canOrder ? s.user.id : ""} readOnly={!canOrder} signedIn={!!s} recentOrders={recentOrders} kakaoChannelUrl={settings.kakao_channel_url || ""} parcelShippingNotice={deliveryContent.parcel_shipping_notice||""} products={products} companyName={canOrder ? s.profile?.company_name || "" : ""} adminPricePreview={canOrder && s.profile?.role==="admin" && !pgReview} adminPrices={adminPrices} />}</main>
 }

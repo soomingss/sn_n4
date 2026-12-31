@@ -1,5 +1,6 @@
 import OrderCatalogPage from "../products/OrderCatalogPage";
 
-export default function Page() {
-  return <OrderCatalogPage cartPage />;
+export default async function Page({searchParams}) {
+  const params = await searchParams;
+  return <OrderCatalogPage cartPage pgReview={params?.pgReview === "1"} />;
 }

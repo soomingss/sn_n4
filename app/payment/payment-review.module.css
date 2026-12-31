@@ -1,0 +1,22 @@
+.panel{margin:18px 0 12px;padding:18px;border:1px solid #dce7de;border-radius:12px;background:#fff;color:#26352d;min-width:0}
+.heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.heading h3{font-size:17px;font-weight:700;margin:0;color:#26352d}
+.tag{padding:4px 9px;border-radius:6px;background:#eef4ee;color:#52775a;font-size:12px;font-weight:600}
+.current{padding:12px;background:#f1f6f1;border:1px solid #c9dfcb;border-radius:8px;font-size:14px;font-weight:600;}
+.methods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.methods span{border:1px solid #e5e9e5;border-radius:8px;background:#f8faf8;color:#637166;padding:11px 8px;text-align:center;font-size:13px;overflow-wrap:anywhere}
+.note{font-size:13px;color:#58685c;line-height:1.6;margin:8px 0}
+.notice{font-size:13px;line-height:1.6;color:#a05249;background:#fff6f4;border-radius:8px;padding:10px 12px;margin:0 0 10px}
+.reviewLink{display:inline-block;color:#37664d;text-decoration:underline;font-size:13px;margin-top:10px;font-weight:600}
+.widget{width:100%;min-width:0}
+.check{display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.6;margin:10px 0;color:#33463a}
+.check input{flex-shrink:0;accent-color:#52775a;margin:4px 0 0}
+.error{color:#a05249;font-size:13px;margin:8px 0;line-height:1.5}
+.retry{color:#37664d;border:0;text-decoration:underline;background:none;cursor:pointer}
+.payButton{display:block;width:100%;background:#537c5b;border:0;border-radius:8px;color:#fff;font-size:16px;font-weight:700;padding:15px 10px;cursor:pointer}
+.payButton:disabled{opacity:.48;cursor:not-allowed}
+.result{max-width:560px;margin:42px auto;padding:26px;border:1px solid #dce7de;border-radius:14px;background:#fff}
+.result h1{font-size:24px;margin:0 0 12px;color:#26352d}
+.result p{line-height:1.7}
+.result a{display:block;text-align:center;text-decoration:none;margin-top:16px;background:#537c5b;color:white;border-radius:8px;padding:13px;font-weight:700}
+@media(max-width:540px){.panel{padding:12px}.result{margin:22px 14px;padding:20px}.heading h3{font-size:16px}}
